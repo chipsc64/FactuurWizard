@@ -76,3 +76,15 @@ public enum AchtergrondSoort
     Afbeelding = 1,
     Pdf = 2,
 }
+
+/// <summary>Opbouw van de factuur op het papier.</summary>
+public enum BriefIndeling
+{
+    /// <summary>Logo en bedrijfsgegevens boven elkaar, open regeltabel, kenmerken in de voettekst.</summary>
+    Modern = 0,
+    /// <summary>
+    /// Zoals een Word-factuur: logo met de bedrijfsgegevens ernaast, factuurgegevens onder de klant
+    /// en de regels met de totalen in een kader.
+    /// </summary>
+    Klassiek = 1,
+}

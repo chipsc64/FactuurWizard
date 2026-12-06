@@ -60,6 +60,9 @@
 
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="Opmaak" Style="{StaticResource Sectiekop}" Margin="0,0,0,8" />
+                        <TextBlock Text="Indeling" Style="{StaticResource Veldlabel}" />
+                        <ComboBox ItemsSource="{Binding Indelingen}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                  SelectedValue="{Binding Sjabloon.Indeling}" />
                         <TextBlock Text="Lettertype" Style="{StaticResource Veldlabel}" />
                         <ComboBox ItemsSource="{Binding Lettertypen}" SelectedItem="{Binding Sjabloon.Lettertype}">
                             <ComboBox.ItemsPanel>

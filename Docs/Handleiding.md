@@ -33,6 +33,7 @@ Loop deze onderdelen onder **Inrichting** (links in het menu) één keer door vo
 ### Briefpapier
 
 - **Bestaand briefpapier gebruiken:** hebt u al briefpapier in Word? Sla het in Word op als PDF en kies het hier. De factuur wordt erop gedrukt. Staan uw bedrijfsgegevens en logo al op het briefpapier, dan zet u *Bedrijfsgegevens en logo op de factuur afdrukken* uit.
+- **Indeling:** kies *Modern* of *Klassiek*. Klassiek lijkt op een factuur zoals u die in Word maakt: het logo links met uw adres, telefoon, IBAN, btw- en KvK-nummer ernaast, de factuurgegevens onder het adres van de klant, en de regels met subtotaal, btw en totaal in een kader. Aantal, prijs en btw-tarief krijgen alleen een eigen kolom als dat nodig is.
 - **Zelf opmaken:** kies een logo, lettertype en kleuren. Met de **marges** zorgt u dat de tekst niet over een voorbedrukt deel van uw briefpapier valt.
 - Klik op **Voorbeeld bekijken** om direct te zien hoe uw factuur eruitziet.
 

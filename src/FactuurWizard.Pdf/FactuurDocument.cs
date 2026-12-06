@@ -90,12 +90,19 @@ internal sealed class FactuurDocument(FactuurDocumentInvoer invoer)
 
     protected override void Inhoud(ColumnDescriptor col)
     {
-        Titel(col, IsCredit ? "Creditfactuur" : "Factuur");
+        // De klassieke indeling heeft geen kop "Factuur"; een creditfactuur moet wel als zodanig herkenbaar zijn.
+        if (!Klassiek || IsCredit)
+            Titel(col, IsCredit ? "Creditfactuur" : "Factuur");
         if (IsCredit && invoer.OrigineelFactuurnummer is { } origineel)
             col.Item().Text($"Creditering van factuur {origineel}").FontColor(Gedempt);
 
-        col.Item().PaddingTop(8).Element(Regeltabel);
-        col.Item().AlignRight().Width(85, Unit.Millimetre).PaddingTop(6).Element(Totalen);
+        if (Klassiek)
+            col.Item().Element(KlassiekeRegeltabel);
+        else
+        {
+            col.Item().PaddingTop(8).Element(Regeltabel);
+            col.Item().AlignRight().Width(85, Unit.Millimetre).PaddingTop(6).Element(Totalen);
+        }
 
         if (Kor)
             col.Item().PaddingTop(6).Text("Vrijgesteld van btw op grond van de kleineondernemersregeling (KOR).").Italic();
@@ -174,6 +181,111 @@ internal sealed class FactuurDocument(FactuurDocumentInvoer invoer)
         }
 
         static IContainer Cel(IContainer cel) => cel.BorderBottom(0.5f).BorderColor(Lijnkleur).PaddingVertical(4);
+    }
+
+    /// <summary>Minimale hoogte van het regelgedeelte in de klassieke indeling, zoals het vak in een Word-factuur.</summary>
+    private const float KlassiekVakHoogteMm = 70;
+
+    /// <summary>
+    /// Klassieke tabel: één kader met de regels en daaronder subtotaal, btw en totaal. Aantal, prijs en btw-tarief
+    /// krijgen alleen een kolom als ze iets toevoegen; anders volstaan omschrijving en bedrag.
+    /// </summary>
+    private void KlassiekeRegeltabel(IContainer container)
+    {
+        var regels = F.Regels.OrderBy(r => r.Volgorde).ToList();
+        var metArtikelnummer = regels.Any(r => r.Artikelnummer.Length > 0);
+        // Bij aantal 1 is de prijs gelijk aan het bedrag; het tarief staat dan bij de btw onder de regels.
+        var metAantal = regels.Any(r => r.Aantal != 1);
+        var metBtw = !Kor && regels.Select(r => r.BtwPercentage).Distinct().Count() > 1;
+        var kolommen = 2 + (metArtikelnummer ? 1 : 0) + (metAantal ? 2 : 0) + (metBtw ? 1 : 0);
+        const float lijn = 0.75f;
+        var lijnkleur = B.Tekstkleur;
+
+        container.Border(lijn).BorderColor(lijnkleur).Table(table =>
+        {
+            table.ColumnsDefinition(c =>
+            {
+                if (metArtikelnummer)
+                    c.ConstantColumn(18, Unit.Millimetre);
+                c.RelativeColumn();
+                if (metAantal)
+                {
+                    c.ConstantColumn(22, Unit.Millimetre);
+                    c.ConstantColumn(24, Unit.Millimetre);
+                }
+                if (metBtw)
+                    c.ConstantColumn(13, Unit.Millimetre);
+                c.ConstantColumn(28, Unit.Millimetre);
+            });
+
+            // Elke kolom behalve de eerste krijgt een lijn links; zo ontstaan de verticale lijnen in het kader.
+            IContainer Cel(int kolom, IContainer cel) =>
+                (kolom == 0 ? cel : cel.BorderLeft(lijn).BorderColor(lijnkleur)).PaddingHorizontal(5).PaddingVertical(2);
+
+            table.Header(h =>
+            {
+                var k = 0;
+                void Kop(string tekst, bool rechts = false)
+                {
+                    var c = Cel(k++, h.Cell().BorderBottom(lijn).BorderColor(lijnkleur));
+                    (rechts ? c.AlignRight() : c).Text(tekst);
+                }
+                if (metArtikelnummer)
+                    Kop("Art.nr.");
+                Kop("Omschrijving");
+                if (metAantal)
+                {
+                    Kop("Aantal", rechts: true);
+                    Kop("Prijs", rechts: true);
+                }
+                if (metBtw)
+                    Kop("Btw", rechts: true);
+                Kop("Totaal", rechts: true);
+            });
+
+            foreach (var r in regels)
+            {
+                var k = 0;
+                if (metArtikelnummer)
+                    Cel(k++, table.Cell()).Text(r.Artikelnummer);
+                Cel(k++, table.Cell()).Text(r.Omschrijving);
+                if (metAantal)
+                {
+                    Cel(k++, table.Cell()).AlignRight().Text($"{r.Aantal.ToString("0.##", Nl)} {r.Eenheid}".Trim());
+                    Cel(k++, table.Cell()).AlignRight().Text(Prijs(r.PrijsExclBtw));
+                }
+                if (metBtw)
+                    Cel(k++, table.Cell()).AlignRight().Text($"{r.BtwPercentage:0.##}%");
+                Cel(k, table.Cell()).AlignRight().Text(Bedrag(FactuurBerekening.Regelbedrag(r)));
+            }
+
+            // Lege ruimte onder de regels, zodat het vak bij weinig regels niet inklapt (een schatting per tekstregel).
+            var tekstregels = regels.Sum(r => 1 + r.Omschrijving.Count(c => c == '\n'));
+            var opvulling = KlassiekVakHoogteMm - tekstregels * 5.8f;
+            if (opvulling > 0)
+                for (var k = 0; k < kolommen; k++)
+                    Cel(k, table.Cell()).Height(opvulling, Unit.Millimetre);
+
+            void Totaalregel(string label, decimal bedrag, bool bovenlijn = false, bool groot = false)
+            {
+                IContainer Rand(IContainer c) => bovenlijn ? c.BorderTop(lijn).BorderColor(lijnkleur) : c;
+                var l = Cel(0, Rand(table.Cell().ColumnSpan((uint)kolommen - 1))).Text(label);
+                var b = Cel(1, Rand(table.Cell())).AlignRight().Text(Bedrag(bedrag));
+                if (groot)
+                {
+                    l.FontSize(14);
+                    b.FontSize(11).SemiBold();
+                }
+            }
+
+            Totaalregel("Subtotaal", _totalen.TotaalExclBtw, bovenlijn: true);
+            if (!Kor)
+                foreach (var s in _totalen.PerTarief)
+                    Totaalregel(_totalen.PerTarief.Count > 1
+                        ? $"BTW {s.Percentage:0.##} % over {Bedrag(s.Grondslag)}"
+                        : $"BTW {s.Percentage:0.##} %", s.Btw);
+            Totaalregel(IsCredit ? "Totaal te crediteren" : "Totaal", _totalen.TotaalInclBtw, bovenlijn: true, groot: true);
+        });
     }
 
     private void Totalen(IContainer container)

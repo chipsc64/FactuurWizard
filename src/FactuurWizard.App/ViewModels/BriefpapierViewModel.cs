@@ -24,6 +24,12 @@ public partial class BriefpapierViewModel(
     [ObservableProperty]
     public partial Briefpapier? Sjabloon { get; set; }
 
+    public IReadOnlyList<KeyValuePair<BriefIndeling, string>> Indelingen { get; } =
+    [
+        new(BriefIndeling.Modern, "Modern – gegevens boven elkaar, kenmerken in de voettekst"),
+        new(BriefIndeling.Klassiek, "Klassiek – logo met gegevens ernaast, regels en totaal in een kader"),
+    ];
+
     public IReadOnlyList<string> Lettertypen { get; } =
         Fonts.SystemFontFamilies.Select(f => f.Source).Order().ToList();
 

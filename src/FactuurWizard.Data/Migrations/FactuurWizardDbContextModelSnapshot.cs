@@ -145,6 +145,9 @@ namespace FactuurWizard.Data.Migrations
                     b.Property<bool>("BedrijfsgegevensRechts")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Indeling")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsStandaard")
                         .HasColumnType("INTEGER");
 

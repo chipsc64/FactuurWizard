@@ -19,6 +19,8 @@ public class Briefpapier
     public string Naam { get; set; } = "Standaard";
     public bool IsStandaard { get; set; }
 
+    public BriefIndeling Indeling { get; set; } = BriefIndeling.Modern;
+
     public byte[]? Logo { get; set; }
     public double LogoBreedteMm { get; set; } = 50;
 

@@ -78,6 +78,31 @@ public class FactuurPdfTests
         File.WriteAllBytes(Path.Combine(map, "herinnering.png"), FactuurPdf.GenereerHerinneringAfbeeldingen(invoer, 110)[0]);
     }
 
+    [Fact]
+    public void Klassieke_indeling_geeft_een_pdf_van_een_pagina()
+    {
+        var png = FactuurPdf.GenereerAfbeeldingen(Voorbeeldfactuur.Maak(Profiel(), new Briefpapier(), Teksten))[0];
+        var briefpapier = new Briefpapier { Indeling = BriefIndeling.Klassiek, Logo = png, LogoBreedteMm = 30 };
+
+        // Eén tarief en alleen aantallen van 1: dan volstaan de kolommen omschrijving en totaal.
+        var invoer = Voorbeeldfactuur.Maak(Profiel(), briefpapier, Teksten);
+        invoer.Factuur.Regels =
+        [
+            new() { Volgorde = 1, Omschrijving = "Uitgevoerde werkzaamheden op 1 december\nRiool ontstopt", Aantal = 1, PrijsExclBtw = 150m, BtwPercentage = 21m },
+        ];
+        Assert.Single(FactuurPdf.GenereerAfbeeldingen(invoer));
+
+        // Met de voorbeeldregels (verschillende tarieven en aantallen) en als creditfactuur.
+        var credit = Voorbeeldfactuur.Maak(Profiel(), briefpapier, Teksten);
+        credit.Factuur.Soort = FactuurSoort.Creditfactuur;
+        Assert.Single(FactuurPdf.GenereerAfbeeldingen(credit));
+
+        var map = Path.Combine(Path.GetTempPath(), "FactuurWizardTest");
+        Directory.CreateDirectory(map);
+        File.WriteAllBytes(Path.Combine(map, "klassiek.png"), FactuurPdf.GenereerAfbeeldingen(invoer, 110)[0]);
+        File.WriteAllBytes(Path.Combine(map, "klassiek-credit.png"), FactuurPdf.GenereerAfbeeldingen(credit, 110)[0]);
+    }
+
     /// <summary>Schrijft een voorbeeld naar de tijdelijke map, om de opmaak te kunnen bekijken.</summary>
     [Fact]
     public void Voorbeeld_naar_tijdelijke_map()

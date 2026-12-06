@@ -33,6 +33,7 @@ internal abstract class Briefopmaak : IDocument
     protected Bedrijfsprofiel Profiel { get; }
     protected Briefpapier B { get; }
     protected bool Definitief => F.Status == FactuurStatus.Definitief;
+    protected bool Klassiek => B.Indeling == BriefIndeling.Klassiek;
 
     /// <summary>Bij een definitieve factuur de vastgelegde momentopname, anders de huidige gegevens.</summary>
     protected PartijGegevens Leverancier => Definitief ? F.LeverancierGegevens : PartijGegevens.Van(Profiel);
@@ -72,14 +73,24 @@ internal abstract class Briefopmaak : IDocument
             page.Content().Column(col =>
             {
                 col.Spacing(4);
-                if (B.ToonBedrijfsgegevens)
-                    col.Item().PaddingBottom(14).Element(Bedrijfsblok);
-
-                col.Item().PaddingBottom(18).Row(row =>
+                if (Klassiek)
                 {
-                    row.RelativeItem().Element(Klantblok);
-                    row.ConstantItem(75, Unit.Millimetre).Element(KenmerkTabel);
-                });
+                    if (B.ToonBedrijfsgegevens)
+                        col.Item().PaddingBottom(24).Element(KlassiekeKop);
+                    col.Item().PaddingBottom(20).Element(Klantblok);
+                    col.Item().PaddingBottom(18).Element(KlassiekeKenmerken);
+                }
+                else
+                {
+                    if (B.ToonBedrijfsgegevens)
+                        col.Item().PaddingBottom(14).Element(Bedrijfsblok);
+
+                    col.Item().PaddingBottom(18).Row(row =>
+                    {
+                        row.RelativeItem().Element(Klantblok);
+                        row.ConstantItem(75, Unit.Millimetre).Element(KenmerkTabel);
+                    });
+                }
 
                 Inhoud(col);
             });
@@ -132,6 +143,82 @@ internal abstract class Briefopmaak : IDocument
         });
     }
 
+    /// <summary>Klassieke kop: het logo met de bedrijfsgegevens ernaast, inclusief bank, btw en KvK.</summary>
+    private void KlassiekeKop(IContainer container)
+    {
+        var l = Leverancier;
+        var logo = B.Logo is { Length: > 0 } b ? b : null;
+        container.Row(row =>
+        {
+            row.Spacing(10, Unit.Millimetre);
+            if (B.BedrijfsgegevensRechts)
+            {
+                Logo(row);
+                Gegevens(row.RelativeItem());
+            }
+            else
+            {
+                Gegevens(row.RelativeItem());
+                Logo(row);
+            }
+        });
+
+        void Logo(RowDescriptor row)
+        {
+            if (logo is not null)
+                row.ConstantItem((float)B.LogoBreedteMm, Unit.Millimetre).Image(logo).FitWidth();
+        }
+
+        void Gegevens(IContainer item)
+        {
+            var rechts = !B.BedrijfsgegevensRechts && logo is not null;
+            item.Column(col =>
+            {
+                void Regel(string tekst, string label = "", bool vet = false)
+                {
+                    if (string.IsNullOrWhiteSpace(tekst))
+                        return;
+                    var cel = col.Item();
+                    var t = (rechts ? cel.AlignRight() : cel.AlignLeft()).Text(label + tekst);
+                    if (vet)
+                        t.SemiBold().FontSize(11).FontColor(B.Accentkleur);
+                }
+
+                // De bedrijfsnaam staat meestal al in het logo.
+                if (logo is null)
+                    Regel(l.Naam, vet: true);
+                Regel(l.Adres.StraatRegel);
+                Regel(l.Adres.PostcodePlaatsRegel);
+                Regel(l.Adres.Land is "" or "Nederland" ? "" : l.Adres.Land);
+                Regel(Profiel.Telefoon, "Tel: ");
+                Regel(Profiel.Website);
+                Regel(l.Email);
+                Regel(Iban, "IBAN: ");
+                Regel(Profiel.Bic, "BIC: ");
+                Regel(l.BtwNummer, "BTW: ");
+                Regel(l.KvkNummer, "KVK: ");
+            });
+        }
+    }
+
+    /// <summary>Klassieke kenmerken: onder het adres, als "Factuurnummer: 2026-0001".</summary>
+    private void KlassiekeKenmerken(IContainer container)
+    {
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(c =>
+            {
+                c.ConstantColumn(38, Unit.Millimetre);
+                c.RelativeColumn();
+            });
+            foreach (var (label, waarde) in Kenmerken())
+            {
+                table.Cell().Text(label + ":");
+                table.Cell().Text(waarde);
+            }
+        });
+    }
+
     private void Klantblok(IContainer container)
     {
         var k = Klant;
@@ -180,7 +267,9 @@ internal abstract class Briefopmaak : IDocument
         {
             if (B.Voettekst.Trim().Length > 0)
                 col.Item().AlignCenter().Text(B.Voettekst.Trim()).FontSize(7.5f).FontColor(Gedempt);
-            col.Item().AlignCenter().Text(string.Join("  ·  ", kenmerken)).FontSize(7.5f).FontColor(Gedempt);
+            // In de klassieke kop staan KvK, btw en IBAN al bovenaan.
+            if (!(Klassiek && B.ToonBedrijfsgegevens))
+                col.Item().AlignCenter().Text(string.Join("  ·  ", kenmerken)).FontSize(7.5f).FontColor(Gedempt);
             col.Item().AlignCenter().Text(t =>
             {
                 t.DefaultTextStyle(s => s.FontSize(7.5f).FontColor(Gedempt));
